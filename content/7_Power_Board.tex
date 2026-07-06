@@ -1,0 +1,147 @@
+% ==========================================================================
+% Abschnitt: Leistungsplatine STEVAL-CTM015A2
+% Ben\"otigte Pakete: booktabs, siunitx (optional, hier ohne siunitx gel\"ost)
+% Zitierschl\"ussel: siehe beigef\"ugte .bib-Eintr\"age
+% ==========================================================================
+
+\section{Leistungsplatine STEVAL-CTM015A2}
+\label{sec:powerboard}
+
+Die Leistungsplatine STEVAL-CTM015A2 bildet den leistungselektronischen Teil
+des Umrichters und ist f\"ur eine Zwischenkreisspannung von bis zu
+400\,V bei einer Nennleistung von 1\,kW ausgelegt \cite{st_db4559}. Sie
+umfasst die dreiphasige asymmetrische Halbbr\"ucke, die Strommessung \"uber
+Shunt-Widerst\"ande, eine \"Uberstromabschaltung sowie eine thermische
+\"Uberwachung des K\"uhlk\"orpers. Als Tr\"agermaterial kommt ein
+isoliertes Metallsubstrat (\emph{Insulated Metal Substrate}, IMS) zum
+Einsatz, bei dem die Leiterbahnen \"uber eine d\"unne, thermisch gut
+leitf\"ahige Isolationsschicht direkt auf einen Aluminiumkern aufgebracht
+sind. Gegen\"uber einer konventionellen FR4-Platine wird dadurch die
+Verlustw\"arme der Halbleiter gro{\ss}fl\"achig in den darunter montierten
+K\"uhlk\"orper (thermischer Widerstand 1\,K/W) abgef\"uhrt
+\cite{st_db4559}. % TODO: optional allgemeine Quelle zu IMS-Technologie erg\"anzen
+
+\subsection{Asymmetrische Halbbr\"ucke}
+\label{sec:powerboard_ahb}
+
+F\"ur jede der drei Maschinenphasen ist eine asymmetrische Halbbr\"ucke
+(\emph{Asymmetric Half-Bridge}, AHB) vorgesehen, bestehend aus jeweils zwei
+IGBTs und zwei Freilaufdioden. Im Gegensatz zur klassischen
+B6-Br\"uckenschaltung f\"ur Drehfeldmaschinen liegt die Phasenwicklung hier
+in Serie zwischen High-Side- und Low-Side-Schalter, w\"ahrend die Dioden
+antiparallel zum jeweils gegen\"uberliegenden Br\"uckenzweig angeordnet
+sind. Diese Topologie ist der Standardsteller f\"ur geschaltete
+Reluktanzmaschinen, da der Drehmomentaufbau der SRM unabh\"angig von der
+Stromrichtung ist und somit ein unipolarer Phasenstrom
+gen\"ugt~\cite{miller2001}. % TODO: Standardwerk zu SRM-Stellern, siehe Quellenhinweise
+
+Je nach Schaltzustand der beiden IGBTs ergeben sich drei
+Betriebszust\"ande der Phase:
+
+\begin{itemize}
+    \item \textbf{Magnetisierung:} Beide IGBTs leiten, an der Wicklung
+    liegt die positive Zwischenkreisspannung $+U_{\mathrm{DC}}$ an, der
+    Phasenstrom steigt.
+    \item \textbf{Freilauf (Soft Chopping):} Nur ein IGBT leitet, der Strom
+    kommutiert \"uber eine Diode und flie{\ss}t nahezu spannungsfrei
+    ($u \approx 0$) weiter; der Strom klingt langsam ab.
+    \item \textbf{Entmagnetisierung (Hard Chopping):} Beide IGBTs sperren,
+    der Strom flie{\ss}t \"uber beide Dioden zur\"uck in den Zwischenkreis,
+    an der Wicklung liegt $-U_{\mathrm{DC}}$ an und der Strom wird schnell
+    abgebaut.
+\end{itemize}
+
+Ein wesentlicher Vorteil der AHB gegen\"uber der B6-Br\"ucke besteht darin,
+dass niemals beide Schalter eines Zweiges gleichzeitig in Serie zwischen
+den Zwischenkreispotentialen liegen. Ein Br\"uckenkurzschluss
+(\emph{Shoot-Through}) ist damit topologiebedingt ausgeschlossen, weshalb
+keine Verriegelungszeiten (Totzeiten) erforderlich sind~\cite{miller2001}.
+
+\subsection{Leistungshalbleiter}
+\label{sec:powerboard_halbleiter}
+
+Als Schalter kommen sechs IGBTs vom Typ STGB30H60DFB im
+D\textsuperscript{2}PAK-Geh\"ause zum Einsatz. Es handelt sich um
+Trench-Gate-Field-Stop-IGBTs der HB-Serie von STMicroelectronics, die
+einen Kompromiss zwischen Durchlass- und Schaltverlusten f\"ur
+Frequenzumrichteranwendungen darstellen \cite{st_stgb30h60dfb}. Die
+wichtigsten Kenndaten sind in Tabelle~\ref{tab:igbt_kenndaten}
+zusammengefasst.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kenndaten des IGBT STGB30H60DFB \cite{st_stgb30h60dfb}}
+    \label{tab:igbt_kenndaten}
+    \begin{tabular}{llr}
+        \toprule
+        Symbol & Parameter & Wert \\
+        \midrule
+        $U_{\mathrm{CES}}$ & Kollektor-Emitter-Sperrspannung & 600\,V \\
+        $I_{\mathrm{C}}$ & Dauerkollektorstrom ($T_{\mathrm{C}} = 100\,^{\circ}\mathrm{C}$) & 30\,A \\
+        $U_{\mathrm{CE(sat)}}$ & S\"attigungsspannung (typ., $I_{\mathrm{C}} = 30\,\mathrm{A}$) & 1{,}55\,V \\
+        $T_{\mathrm{J,max}}$ & Maximale Sperrschichttemperatur & 175\,$^{\circ}$C \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Die sechs Freilaufdioden vom Typ STTH15RQ06 (600\,V, 15\,A) basieren auf
+der Turbo-2-Technologie von ST und zeichnen sich durch ein ultraschnelles,
+weiches R\"uckw\"artserholverhalten (\emph{soft recovery}) mit geringer
+Sperrverz\"ogerungsladung aus \cite{st_stth15rq06}. Ein geringer
+Reverse-Recovery-Strom reduziert die Einschaltverluste der IGBTs sowie die
+beim Abkommutieren entstehenden Stromsteilheiten und damit verbundene
+St\"orungen. Jedem IGBT ist zudem ein Gate-Emitter-Widerstand von
+10\,k$\Omega$ als Pull-Down zugeordnet, der ein undefiniertes Aufsteuern
+bei nicht versorgter Treiberstufe verhindert; die eigentlichen
+Gate-Vorwiderst\"ande (Entkopplungswiderst\"ande) befinden sich auf der
+Treiberplatine \cite{st_db4559}.
+
+\subsection{Strommessung}
+\label{sec:powerboard_strommessung}
+
+Zur Erfassung der Phasenstr\"ome ist standardm\"a{\ss}ig ein
+Drei-Shunt-Messnetzwerk best\"uckt. In jedem Phasenzweig liegt ein
+niederohmiger Shunt-Widerstand von $R_{\mathrm{Shunt}} = 18\,\mathrm{m}\Omega$
+im Strompfad des Low-Side-Zweigs. Der Spannungsabfall wird jeweils \"uber
+einen Operationsverst\"arker vom Typ TSV991 aufbereitet und als Signal
+\texttt{curr\_x\_Opamp} an die Treiberplatine \"ubergeben
+\cite{st_db4559, st_tsv991}. Der TSV991 ist ein
+Rail-to-Rail-Operationsverst\"arker mit einem
+Verst\"arkungs-Bandbreite-Produkt von 20\,MHz, wodurch auch die durch die
+Hysterese-Stromregelung entstehenden hochfrequenten Stromrippel
+hinreichend schnell abgebildet werden \cite{st_tsv991}. Da die
+asymmetrische Halbbr\"ucke einen unipolaren Strom einpr\"agt, ist im
+Gegensatz zu Drehstromantrieben kein Spannungsoffset zur Messung negativer
+Str\"ome erforderlich \cite{st_db4559}. Alternativ k\"onnen anstelle der
+Shunt-Messung drei isolierte Stromsensoren (ICS) auf der Treiberplatine
+best\"uckt und \"uber Jumper ausgew\"ahlt werden; in dieser Arbeit wird
+ausschlie{\ss}lich das Shunt-Messnetzwerk verwendet.
+
+\subsection{Schutzfunktionen}
+\label{sec:powerboard_schutz}
+
+F\"ur den \"Uberstromschutz (\emph{Over Current Protection}, OCP) ist jeder
+Phase ein Komparator vom Typ LMV331 zugeordnet \cite{st_lmv331}. Die
+Shunt-Spannung wird mit einer Referenzspannung von
+$U_{\mathrm{ref}} = 0{,}3\,\mathrm{V}$ verglichen, woraus sich mit
+$R_{\mathrm{Shunt}} = 18\,\mathrm{m}\Omega$ eine Abschaltschwelle von
+
+\begin{equation}
+    I_{\mathrm{OCP}} = \frac{U_{\mathrm{ref}}}{R_{\mathrm{Shunt}}}
+    = \frac{0{,}3\,\mathrm{V}}{0{,}018\,\Omega} \approx 16{,}7\,\mathrm{A}
+    \label{eq:ocp_schwelle}
+\end{equation}
+
+ergibt. Bei \"Uberschreiten dieser Schwelle wird das Signal
+\texttt{FAULT\_BKIN} ausgel\"ost, das auf den Break-Input des Timers TIM1
+des Mikrocontrollers gef\"uhrt ist und die PWM-Ausg\"ange hardwareseitig,
+d.\,h. ohne Beteiligung der Firmware, sperrt \cite{st_db4559}.
+% TODO: ggf. STM32F303-Referenzhandbuch (RM0316) als Quelle f\"ur die
+% Break-Funktion von TIM1 zitieren.
+
+Zur thermischen \"Uberwachung ist auf dem IMS-Substrat ein
+NTC-Widerstand (10\,k$\Omega$) platziert, dessen Signal
+(\texttt{NTC\_Signal}) \"uber einen Spannungsteiler und ein Tiefpassfilter
+einem ADC-Kanal des Mikrocontrollers zugef\"uhrt wird. Damit kann die
+K\"uhlk\"orpertemperatur in der Firmware \"uberwacht und bei \"Ubertemperatur
+eine Abschaltung eingeleitet werden \cite{st_db4559}.

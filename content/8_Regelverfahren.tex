@@ -1,0 +1,212 @@
+% ==========================================================================
+% Abschnitte: Spannungs-Frequenz-Steuerung und Hysterese-Stromregelung
+% Ben\"otigte Pakete: booktabs, amsmath
+% Zitierschl\"ussel: siehe beigef\"ugte .bib-Eintr\"age
+% ==========================================================================
+
+\section{Spannungs-Frequenz-Steuerung}
+\label{sec:uf_steuerung}
+
+\subsection{Funktionsprinzip}
+\label{sec:uf_prinzip}
+
+Die Spannungs-Frequenz-Steuerung (U/f-Steuerung) ist ein gesteuertes
+Betriebsverfahren ohne R\"uckf\"uhrung der Rotorlage in den
+Kommutierungspfad. Die Bestromung der Phasen erfolgt nicht in
+Abh\"angigkeit der gemessenen Rotorposition, sondern anhand eines intern
+generierten Referenzwinkels, der durch Integration einer vorgegebenen
+elektrischen Sollfrequenz $f_{\mathrm{el}}$ entsteht:
+
+\begin{equation}
+    \theta_{\mathrm{ref}}(t) = 2\pi \int_{0}^{t} f_{\mathrm{el}}\,\mathrm{d}\tau .
+    \label{eq:uf_winkelintegration}
+\end{equation}
+
+Die Maschine folgt dem umlaufenden Erregungsmuster synchron, vergleichbar
+mit dem Betrieb eines Schrittmotors~\cite{miller2001}. Daraus folgt
+unmittelbar der feste Zusammenhang zwischen elektrischer Frequenz und
+mechanischer Drehzahl. Bei der verwendeten 6/4-Maschine mit
+$N_{\mathrm{r}} = 4$ Rotorpolen durchl\"auft jede Phase pro mechanischer
+Umdrehung $N_{\mathrm{r}}$ elektrische Perioden, sodass gilt:
+
+\begin{equation}
+    n = \frac{f_{\mathrm{el}}}{N_{\mathrm{r}}} \cdot 60\,\frac{\mathrm{min}^{-1}}{\mathrm{Hz}} .
+    \label{eq:uf_drehzahl}
+\end{equation}
+
+Eine elektrische Frequenz von $f_{\mathrm{el}} = 70\,\mathrm{Hz}$
+entspricht somit einer Solldrehzahl von $n = 1050\,\mathrm{min}^{-1}$. Die
+H\"ohe der effektiv an der Wicklung anliegenden Spannung wird \"uber den
+Tastgrad $d$ der PWM eingestellt, die mit einer festen Tr\"agerfrequenz
+$f_{\mathrm{PWM}}$ arbeitet.
+% TODO: konkrete PWM-Frequenz einsetzen (z. B. f_PWM = XX kHz)
+
+Da keine Lager\"uckf\"uhrung erfolgt, ist das Verfahren strukturell einfach
+und ben\"otigt keinen Positionssensor f\"ur die Kommutierung. Nachteilig
+ist, dass der Lastwinkel zwischen Erregungsmuster und Rotor nicht geregelt
+wird: Bei zu gro{\ss}en Lastspr\"ungen oder zu steilen Frequenzrampen kann
+der Rotor dem Drehfeld nicht mehr folgen und f\"allt au{\ss}er Tritt
+(Schrittverlust)~\cite{miller2001}. Ebenso stellt sich der Phasenstrom
+ungeregelt entsprechend der momentanen Induktivit\"at und Gegenspannung
+ein, was zu betriebspunktabh\"angigen Stromspitzen f\"uhrt.
+
+\subsection{Implementierung in Simulink}
+\label{sec:uf_implementierung}
+
+Die Umsetzung erfolgt modellbasiert in MATLAB/Simulink mit dem STM32
+Microcontroller Blockset und anschlie{\ss}ender Codegenerierung f\"ur den
+STM32F303CBT6. Der Kommutierungspfad besteht aus einem Integrator, der
+gem\"a{\ss} Gleichung~\eqref{eq:uf_winkelintegration} den Referenzwinkel
+aus der per UART \"ubermittelten Sollfrequenz bildet. Da sich das
+Bestromungsmuster der 6/4-Maschine mit der Rotorpolteilung von
+$360^{\circ}/N_{\mathrm{r}} = 90^{\circ}$ mechanisch wiederholt, wird der
+Winkel mittels Modulo-Operation auf das Intervall $[0, \pi/2)$ abgebildet.
+Drei Intervallvergleiche (\emph{Interval Test}-Bl\"ocke) erzeugen daraus
+die um jeweils $30^{\circ}$ mechanisch versetzten Freigabesignale
+(Kommutierungsmasken) der drei Phasen. Die Freigabesignale werden mit dem
+Solltastgrad multipliziert und auf die PWM-Ausg\"ange von Timer TIM1
+(Kan\"ale~1--3, Pins PA8--PA10) gef\"uhrt.
+
+% TODO: Abbildung des Simulink-Modells einf\"ugen
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{abbildungen/uf_simulink}
+%     \caption{Simulink-Modell der U/f-Steuerung mit Integratorpfad,
+%     Modulo-Operation und Kommutierungsmasken}
+%     \label{fig:uf_simulink}
+% \end{figure}
+
+Der inkrementelle Drehgeber wird im U/f-Betrieb nicht f\"ur die
+Kommutierung verwendet; die \"uber Timer TIM4 im Encoder-Modus erfasste
+Rotorposition dient ausschlie{\ss}lich der Telemetrie und der
+Verifikation, ob die Maschine dem Erregungsmuster synchron folgt.
+
+\subsection{Erwartetes akustisches Verhalten}
+\label{sec:uf_akustik}
+
+Bei der U/f-Steuerung wird die Wicklungsspannung mit einer konstanten
+PWM-Tr\"agerfrequenz getaktet. Die Anregung der Maschinenstruktur durch
+die radialen Magnetkr\"afte enth\"alt daher neben den Harmonischen der
+Kommutierungsfrequenz ausgepr\"agte diskrete Spektralanteile bei der
+PWM-Frequenz und deren Vielfachen. Im Schalldruckspektrum sind folglich
+tonale Komponenten zu erwarten, die insbesondere dann stark abgestrahlt
+werden, wenn eine Anregungsfrequenz mit einer mechanischen
+Strukturresonanz des Stators zusammenf\"allt~\cite{cameron1992}. Die
+experimentelle \"Uberpr\"ufung dieser Erwartung mittels FFT-Analyse
+erfolgt in Kapitel~\ref{sec:messungen}.
+% TODO: Kapitelreferenz auf dein Messkapitel anpassen
+
+% ==========================================================================
+
+\section{Hysterese-Stromregelung}
+\label{sec:hysterese_regelung}
+
+\subsection{Funktionsprinzip}
+\label{sec:hysterese_prinzip}
+
+Die Hysterese-Stromregelung (Zweipunkt-Stromregelung) ist ein
+nichtlineares Regelverfahren, bei dem der gemessene Phasenstrom
+$i(t)$ direkt mit einem Toleranzband um den Sollstrom
+$i_{\mathrm{ref}}$ verglichen wird. Innerhalb des Freigabefensters einer
+Phase gilt das Schaltgesetz
+
+\begin{equation}
+    u =
+    \begin{cases}
+        +U_{\mathrm{DC}}, & \text{wenn } i < i_{\mathrm{ref}} - \Delta I/2, \\
+        \phantom{+}u_{\mathrm{aus}}, & \text{wenn } i > i_{\mathrm{ref}} + \Delta I/2,
+    \end{cases}
+    \label{eq:hysterese_schaltgesetz}
+\end{equation}
+
+wobei $\Delta I$ die Breite des Hysteresebandes bezeichnet und
+$u_{\mathrm{aus}}$ je nach Chopping-Verfahren entweder
+$u_{\mathrm{aus}} \approx 0$ (Soft Chopping, Freilauf) oder
+$u_{\mathrm{aus}} = -U_{\mathrm{DC}}$ (Hard Chopping, R\"uckspeisung)
+betr\"agt. Der Iststrom pendelt dadurch als Rippelstrom innerhalb des
+Bandes um den Sollwert -- unabh\"angig davon, welche Form das
+Sollwertprofil besitzt.
+
+Die resultierende Schaltfrequenz ist nicht konstant, sondern ergibt sich
+aus der Zeit, die der Strom zum Durchlaufen des Bandes ben\"otigt. Unter
+Vernachl\"assigung des ohmschen Spannungsabfalls und der induzierten
+Gegenspannung folgt f\"ur Hard Chopping n\"aherungsweise
+
+\begin{equation}
+    f_{\mathrm{s}}(\theta) \approx \frac{U_{\mathrm{DC}}}{2\,L(\theta)\,\Delta I} .
+    \label{eq:hysterese_schaltfrequenz}
+\end{equation}
+
+Bei der geschalteten Reluktanzmaschine ist die Induktivit\"at $L(\theta)$
+konstruktionsbedingt stark rotorlageabh\"angig und variiert zwischen der
+unausgerichteten und der ausgerichteten Polstellung um ein Mehrfaches.
+Die momentane Schaltfrequenz \"andert sich daher fortlaufend innerhalb
+jedes Bestromungsintervalls und zus\"atzlich mit dem Betriebspunkt. Im
+Gegensatz zur festfrequenten PWM verteilt sich die Schaltanregung somit
+auf ein breites Frequenzband~\cite{krishnan1998}.
+
+\subsection{Implementierung in Simulink}
+\label{sec:hysterese_implementierung}
+
+Die Stromregelung ist phasenweise mit jeweils einem Relay-Block
+umgesetzt, der das Schaltgesetz nach
+Gleichung~\eqref{eq:hysterese_schaltgesetz} mit einem Hystereseband von
+$\pm 0{,}2\,\mathrm{A}$ um den Sollwert realisiert.
+% TODO: Bandbreite und Sollstromwert final pr\"ufen/anpassen
+
+Die Stromr\"uckf\"uhrung erfolgt \"uber die im
+Abschnitt~\ref{sec:powerboard_strommessung} beschriebene Messkette. Die
+Umrechnung der ADC-Rohwerte $N_{\mathrm{ADC}}$ in den physikalischen
+Phasenstrom ergibt sich aus der Referenzspannung
+$U_{\mathrm{ref}} = 3{,}3\,\mathrm{V}$, der Aufl\"osung von 12\,Bit, der
+Verst\"arkung der OpAmp-Stufe $G \approx 17$ und dem Shunt-Widerstand
+$R_{\mathrm{Shunt}} = 18\,\mathrm{m}\Omega$ zu
+
+\begin{equation}
+    i = N_{\mathrm{ADC}} \cdot
+    \frac{U_{\mathrm{ref}}}{2^{12} \cdot G \cdot R_{\mathrm{Shunt}}}
+    \approx N_{\mathrm{ADC}} \cdot 2{,}63\,\frac{\mathrm{mA}}{\mathrm{LSB}} .
+    \label{eq:adc_skalierung}
+\end{equation}
+
+Die Phasenstr\"ome U und V werden \"uber ADC1 (PA0, PA2), Phase~W \"uber
+ADC3 (PB13) erfasst; die Mehrkanalwandlung erfolgt DMA-gest\"utzt.
+
+Im Unterschied zur U/f-Steuerung wird die Kommutierung positionsbasiert
+durchgef\"uhrt: Der Z\"ahlerstand des im Encoder-Modus betriebenen Timers
+TIM4 (Quadraturauswertung, 4096 Inkremente pro Umdrehung) wird \"uber den
+Faktor $2\pi/4096$ in den mechanischen Rotorwinkel umgerechnet, mittels
+Modulo-Operation auf die Rotorpolteilung $\pi/2$ abgebildet und \"uber
+Intervallvergleiche in die Freigabesignale der drei Phasen \"uberf\"uhrt.
+Die Ausg\"ange der Relay-Bl\"ocke werden mit diesen Kommutierungsmasken
+verkn\"upft, sodass au{\ss}erhalb des Bestromungsintervalls einer Phase
+beide Schalter gesperrt werden und der Strom \"uber die Freilaufdioden
+abgebaut wird. Sollstrom und Betriebsmodus werden zur Laufzeit \"uber das
+UART-Protokoll vorgegeben, wodurch ein Umschalten zwischen U/f-Steuerung
+und Hysterese-Stromregelung ohne erneutes Flashen m\"oglich ist.
+
+% TODO: Abbildung des Simulink-Modells einf\"ugen
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{abbildungen/hysterese_simulink}
+%     \caption{Simulink-Modell der Hysterese-Stromregelung mit
+%     ADC-Skalierung, Relay-Bl\"ocken und positionsbasierten
+%     Kommutierungsmasken}
+%     \label{fig:hysterese_simulink}
+% \end{figure}
+
+\subsection{Erwartetes akustisches Verhalten}
+\label{sec:hysterese_akustik}
+
+Aufgrund der nach Gleichung~\eqref{eq:hysterese_schaltfrequenz}
+lageabh\"angigen und damit zeitvarianten Schaltfrequenz konzentriert sich
+die Anregungsenergie der Hysterese-Stromregelung nicht auf diskrete
+Spektrallinien, sondern verteilt sich \"uber ein breites Frequenzband. Im
+Schalldruckspektrum ist daher ein breitbandiges, rauschartiges
+Ger\"auschbild zu erwarten. Dieser Effekt ist mit dem gezielten
+Aufpr\"agen von Dither auf die Ansteuerung vergleichbar, das in der
+Literatur als Ma{\ss}nahme zur spektralen Spreizung der Anregung und zur
+Reduktion der Kopplung an Statorresonanzen beschrieben
+wird~\cite{cameron1992, wu1995}. Der Vergleich der beiden Verfahren
+hinsichtlich tonaler und breitbandiger Ger\"auschanteile bildet den Kern
+der messtechnischen Untersuchung dieser Arbeit.
